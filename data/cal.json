@@ -1,0 +1,75 @@
+{
+"Səməd Vurğun küçəsi": 1.3,
+"Rəşid Behbudov küçəsi": 0.332,
+"Koroğlu Rəhimov küçəsi": 0.211,
+"Bülbül prospekti": 0.602,
+"28 May küçəsi": 0.291,
+"Zərifə Əliyeva küçəsi": 0.775,
+"Ziya Bünyadov prospekti": 0.72,
+"Tbilisi prospekti": 0.372,
+"Neftçilər prospekti": 0.45,
+"Qara Qarayev prospekti": 0.812,
+"8 Noyabr prospekti": 0.641,
+"Babək prospekti": 0.925,
+"Yusif Səfərov küçəsi": 0.927,
+"Xətai prospekti": 0.769,
+"_center": 0.42,
+"_obs": {
+"Səməd Vurğun küçəsi": [
+45,
+37
+],
+"Rəşid Behbudov küçəsi": [
+14,
+12
+],
+"Koroğlu Rəhimov küçəsi": [
+11,
+8
+],
+"Bülbül prospekti": [
+18,
+15
+],
+"28 May küçəsi": [
+12,
+11
+],
+"Zərifə Əliyeva küçəsi": [
+23,
+20
+],
+"Ziya Bünyadov prospekti": [
+49,
+24
+],
+"Tbilisi prospekti": [
+17,
+11
+],
+"Neftçilər prospekti": [
+30,
+16
+],
+"Qara Qarayev prospekti": [
+43,
+34
+],
+"8 Noyabr prospekti": [
+42,
+26
+],
+"Babək prospekti": [
+50,
+40
+],
+"Yusif Səfərov küçəsi": [
+46,
+30
+],
+"Xətai prospekti": [
+27,
+20
+]
+}
+}
