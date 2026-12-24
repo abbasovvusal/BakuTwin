@@ -386,6 +386,12 @@ function rank() {
 }
 $('rank').onclick = e => { const b = e.target.closest('button'); if (!b || !sim) return; if (mode === 'diff') setMode('plan'); const j = sim.J[b.dataset.j], x = j.zone.map(i => sim.E[i]).filter(x => x.sig === j.id + 1).sort((p, q) => q.n - p.n)[0]; view.x = j.x; view.y = j.y; view.k = Math.max(view.k, .5); moved(); pickEdge(x, j.id); b.blur(); };
 
+/* ---------- fon ---------- */
+// Seçim bu brauzerdə yadda qalır; «auto» cihazın və ya claude.ai-nin görünüşünə uyğundur
+let fon = 'auto'; try { fon = localStorage.getItem('fon') || fon; } catch {}
+function setFon(v) { fon = ['white', 'dark'].includes(v) ? v : 'auto'; if (fon === 'auto') delete document.documentElement.dataset.fon; else document.documentElement.dataset.fon = fon; press('fon', fon); colors(); }
+$('fon').onclick = e => { const b = e.target.closest('button'); if (!b) return; setFon(b.dataset.v); try { localStorage.setItem('fon', fon); } catch {} save(); };
+
 /* ---------- idarəetmə ---------- */
 const FMT = { demand: v => v + '%', guided: v => v + '%', cycle: v => v + ' san' };
 for (const k in FMT) $(k).oninput = () => { const v = +$(k).value; if (k === 'cycle') begin(); set[k] = v; apply(); if (sim) changed(); };
@@ -457,10 +463,10 @@ function frame(t) {
   paint(t); requestAnimationFrame(frame);
 }
 /* ---------- başlanğıc ---------- */
-const save = () => window.claude?.hot?.snapshot?.(() => ({ set, rate, date, time, preset, view, acts, layers, jamK, openBus, minutes }));
+const save = () => window.claude?.hot?.snapshot?.(() => ({ set, rate, date, time, preset, view, acts, layers, jamK, openBus, minutes, fon }));
 async function boot(old) {
   try {
-    colors(); size(); if (old.set) Object.assign(set, old.set); if (old.rate) rate = old.rate; press('rate', rate); minutes = old.minutes || minutes; press('mins', minutes); press('oscope', count); label(); apply();
+    setFon(old.fon || fon); size(); if (old.set) Object.assign(set, old.set); if (old.rate) rate = old.rate; press('rate', rate); minutes = old.minutes || minutes; press('mins', minutes); press('oscope', count); label(); apply();
     const [roads, signals, map, zones, cal, w, lanes, jams] = await Promise.all([get('roads'), get('signals'), get('map'), get('zones'), get('cal'), get(old.preset || 'morning'), get('lanes'), get('jams')]);
     const busIds = [...new Set(lanes.bus.flatMap(x => x.e))]; microSet = new Set(lanes.micro.flatMap(x => x.e)); if (old.layers) Object.assign(layers, old.layers); jamK = old.jamK || jamK; openBus = !!old.openBus;
     raw = { roads, signals, zones, cal, lanes, jams }; preset = old.preset || 'morning'; date = old.date || date; time = old.time || time; warm[preset] = w; sim = new Sim(roads, signals, zones, cal, { lazy: true, bus: busIds, openBus }); apply();
