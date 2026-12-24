@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="az"><head><meta charset="utf-8">
+<title>Bakı yol hərəkəti</title>
+<meta name="claude:search" content="Bakı və Abşeron yollarında nəqliyyat axınının interaktiv simulyatoru. Real yol xəritəsində minlərlə avtomobil hərəkət edir; istifadəçi günün saatını, tələbi və hər işıqforun vaxtını dəyişir, yolu bağlayır, qəza yaradır və təsirini ölçür. Baku traffic simulator, city road map with live congestion colours, what-if tool.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Semi+Condensed:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<main>
+<section id="map" aria-label="Bakı və Abşeronun yol xəritəsi">
+  <canvas id="c0"></canvas><canvas id="c1"></canvas><canvas id="c2" tabindex="0" aria-label="Xəritə: sürüşdürün, yaxınlaşdırın, yola toxunun"></canvas><canvas id="c3"></canvas>
+  <form id="find" role="search"><input id="q" list="names" placeholder="Küçə axtar" aria-label="Küçə axtar" autocomplete="off"><datalist id="names"></datalist></form>
+  <div id="zoom"><button id="zi" aria-label="Yaxınlaşdır">+</button><button id="zo" aria-label="Uzaqlaşdır">−</button><button id="zf" aria-label="Bütün Abşeronu göstər">⤢</button></div>
+  <div id="scale" aria-hidden="true"><span>Sərbəst</span><i class="b0"></i><i class="b1"></i><i class="b2"></i><i class="b3"></i><span>Tıxac</span></div>
+  <div id="road" hidden></div>
+  <small id="src">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://overturemaps.org">Overture Maps</a></small>
+  <p id="load" role="status">Yol şəbəkəsi yüklənir…</p>
+</section>
+<aside>
+  <header><h1>Bakı yol hərəkəti</h1><output id="clock">--:--</output></header>
+  <div id="run"><button id="play">Dayandır</button>
+    <div class="seg" id="rate" role="group" aria-label="Simulyasiya sürəti"><button data-v="1">1×</button><button data-v="3">3×</button><button data-v="6">6×</button><button data-v="12">12×</button></div></div>
+  <div class="seg" id="when" role="group" aria-label="Günün vaxtı"><button data-v="morning">Səhər<br>8:00</button><button data-v="day">Günorta<br>13:00</button><button data-v="evening">Axşam<br>18:00</button><button data-v="night">Gecə<br>3:00</button></div>
+  <div id="dt"><label for="date">Tarix<input type="date" id="date"></label><label for="time">Saat<input type="time" id="time"></label></div>
+  <p class="hint" id="dayinfo"></p>
+  <dl id="stats"><div><dt>Orta sürət</dt><dd id="sv">–</dd></div><div><dt>Yoldakı avtomobil</dt><dd id="sn">–</dd></div><div><dt>Orta səfər</dt><dd id="st">–</dd></div><div><dt>Bitən səfər</dt><dd id="sd">–</dd></div><div><dt>Avtobusların sürəti</dt><dd id="sb">–</dd></div></dl>
+  <figure><figcaption>Orta sürət, km/saat</figcaption><svg id="chart" role="img" aria-label="Orta sürətin vaxt üzrə dəyişməsi"></svg></figure>
+
+  <h2>Xəritə qatları</h2>
+  <p class="hint">Avtobus və velo zolaqları xəritəni yaxınlaşdırdıqda görünür.</p>
+  <label class="tog" for="lbus"><span><i class="key bus"></i>Avtobus zolaqları</span><input type="checkbox" id="lbus" checked></label>
+  <label class="tog" for="lmicro"><span><i class="key micro"></i>Velo və skuter zolaqları</span><input type="checkbox" id="lmicro" checked></label>
+  <label class="tog" for="ljam"><span><i class="key jam"></i>NİİM-in tıxac siyahısı<small>Canlı məlumat deyil, açıqlanmış son siyahılardır</small></span><input type="checkbox" id="ljam" checked></label>
+
+  <h2>NİİM-in qeyd etdiyi tıxaclar</h2>
+  <div class="seg" id="jamwhen" role="group" aria-label="Siyahı"><button data-v="m">24 dekabr, səhər</button><button data-v="e">23 dekabr, axşam</button></div>
+  <p class="hint" id="jamsrc"></p><ul id="jamT"></ul>
+  <p class="hint">Sağdakı rəqəm modelin həmin hissədə indiki sürətidir. Küçə hissəsinin sərhədləri təxminidir. Səhər siyahısını 8:00, axşam siyahısını 18:00 ilə müqayisə edin.</p>
+
+  <h2>Müdaxilələr</h2>
+  <p class="hint" id="nohit">Xəritədə yola toxunun: işıqforlarının vaxtını dəyişə, yolu bağlaya və ya qəza yarada bilərsiniz. Hazır nümunələr:</p>
+  <div id="ideas"></div>
+  <ul id="acts"></ul>
+  <div id="cmp" hidden><button id="go">Növbəti 10 dəqiqəyə təsirini hesabla</button><div id="res" aria-live="polite"></div></div>
+
+  <h2>Şərtlər</h2>
+  <label for="demand">Nəqliyyat tələbi <output id="demandO"></output></label><input type="range" id="demand" min="20" max="150" step="5">
+  <label for="guided">Tıxacdan yan keçən sürücülər <output id="guidedO"></output></label><input type="range" id="guided" min="0" max="100" step="5">
+  <label for="cycle">Ümumi işıqfor dövrü <output id="cycleO"></output></label><input type="range" id="cycle" min="50" max="150" step="5">
+  <label class="tog" for="obus"><span>Avtobus zolaqlarını hamıya açmaq<small>Sınaq: mövcud zolaqlar ümumi zolağa çevrilir</small></span><input type="checkbox" id="obus"></label>
+  <label class="tog" for="adaptive"><span>Ağıllı işıqfor<small>Yaşıl işığın müddəti növbənin uzunluğuna uyğunlaşır</small></span><input type="checkbox" id="adaptive"></label>
+
+  <h2>Ən tıxaclı küçələr</h2>
+  <ol id="top"></ol>
+
+  <details><summary>Zolaqların mənbəyi</summary>
+  <p>Mərkəzi hissədə zolaqların hissələri mümkün olduqda <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> məlumatından götürülüb. COP29 dövrünün (2024) müvəqqəti zolaqları göstərilmir. OpenStreetMap-də kifayət qədər qeyd olunmayan küçələr açıqlamalara əsasən bütövlükdə işarələnir, ona görə bəzi yerlərdə səhv ola bilər. <a href="https://konkret.az/bakida-avtobus-zolaqlari-ile-bagli-yenilik/">AYNA-ya görə</a> Bakıda 43 küçədə təxminən 117 km avtobus zolağı, <a href="https://report.az/infrastruktur/bakinin-daha-3-kucesinde-mikromobillik-zolaqlari-teskil-edilib">69 km mikromobillik zolağı</a> var. Siyahı tam deyil.</p>
+  <p>Modeldə avtobus zolağından yalnız avtobuslar istifadə edir. Velo və skuter zolaqları yalnız xəritədə göstərilir, maşın axınına təsir etmir.</p>
+  <b>Avtobus zolaqları</b><ul id="busL"></ul><b>Mikromobillik zolaqları</b><ul id="microL"></ul></details>
+  <details id="real"><summary>Real sürətlərlə müqayisə</summary>
+  <p>Pik saatda orta sürət, km/saat. NİİM sütunu <a href="https://525.az/news/289980-niim-bakida-bezi-yollarda-avtomobillerin-hereket-sureti-asagi-dusub">2025-ci il martın 8-də açıqlanan</a> iki ölçmənin aralığıdır. Müqayisə səhər 8 və axşam 18 üçün məna daşıyır.</p>
+  <table id="realT"></table></details>
+  <details><summary>Model necə işləyir</summary>
+  <p>Yollar, istiqamətlər, dönmə qadağaları və işıqforların yeri OpenStreetMap məlumatıdır (Overture Maps, 16 dekabr 2026). Magistrallardan yerli əhəmiyyətli küçələrə qədər <b id="km"></b> km yol hesablanır; məhəllə küçələri yalnız fon kimi göstərilir.</p>
+  <p><b>Səfərlər haradan götürülüb:</b> evlər <a href="https://www.citypopulation.de/en/azerbaijan/admin/01__bak%C4%B1/">rayonların əhalisinə</a>, gediş yerləri Overture Maps-dəki 23 min obyektə görə paylanır. Küçələrin sürəti NİİM-in rəqəmlərinə uyğunlaşdırılıb. AYNA-ya görə <a href="https://konkret.az/sumqayit-ve-xirdalandan-bakiya-her-gun-100-min-masin-gelir/">gündə 300 mindən çox maşın</a> Bakıya daxil olur, 100 mindən çoxu Sumqayıt və Xırdalandan.</p>
+  <p><b>Yoxlama:</b> model NİİM-in 2026-cı ilin sentyabr–dekabr aylarında açıqladığı 10 tıxac siyahısı ilə tutuşdurulub. Uyğunlaşdırmada istifadə olunmayan küçələrdə tıxaclı yolu digərindən 74–80% halda düzgün ayırır (təsadüfi seçimdə 50% olardı). Siyahıdakı bəzi küçələrdə, məsələn Alı Mustafayev və Əbdülvahab Salamzadə küçələrində, model tıxacı göstərmir.</p>
+  <p><b>Hələ də təxminidir:</b> səfərlərin ümumi sayı və saatlar üzrə bölgüsü, zolaq sayı, işıqfor vaxtları, həftə sonu, bayram və yay günlərində tələbin nə qədər dəyişməsi, Sumqayıt və Abşeron rayonunun əhalisi. Bu, canlı məlumat deyil. Hər avtomobil ayrıca hərəkət edir: öndəki maşına görə sürətini seçir, zolaq dəyişir, işıqforda dayanır. Uzun müddət ilişib qalan və ya yolu bağlanıb çıxışsız qalan avtomobil modeldən çıxarılır (indiyədək: <b id="lost">0</b>).</p></details>
+</aside>
+</main>
+<script src="sim.js"></script><script src="app.js"></script>
+</body></html>
