@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="az"><head><meta charset="utf-8">
 <title>Bakı yol hərəkəti</title>
-<meta name="claude:search" content="Bakı və Abşeron yollarında nəqliyyat axınının interaktiv simulyatoru. Real yol xəritəsində minlərlə avtomobil hərəkət edir; istifadəçi günün saatını, tələbi və hər işıqforun vaxtını dəyişir, yolu bağlayır, qəza yaradır və təsirini ölçür. Baku traffic simulator, city road map with live congestion colours, what-if tool.">
+<meta name="claude:search" content="Bakı və Abşeron yollarında nəqliyyat axınının interaktiv simulyatoru. Real yol xəritəsində minlərlə avtomobil hərəkət edir; istifadəçi günün saatını və tələbi dəyişir, yaşıl dalğa qurur, işıqfor vaxtlarını optimallaşdırır, yolu bağlayır və nəticəni cari vəziyyətlə müqayisə edir. Baku traffic simulator, city road map with live congestion colours, what-if tool.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Semi+Condensed:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
@@ -11,6 +11,7 @@
   <form id="find" role="search"><input id="q" list="names" placeholder="Küçə axtar" aria-label="Küçə axtar" autocomplete="off"><datalist id="names"></datalist></form>
   <div id="zoom"><button id="zi" aria-label="Yaxınlaşdır">+</button><button id="zo" aria-label="Uzaqlaşdır">−</button><button id="zf" aria-label="Bütün Abşeronu göstər">⤢</button></div>
   <div id="scale" aria-hidden="true"><span>Sərbəst</span><i class="b0"></i><i class="b1"></i><i class="b2"></i><i class="b3"></i><span>Tıxac</span></div>
+  <div id="dscale" aria-hidden="true"><i class="gd"></i><span>Yaxşılaşıb</span><i class="b3"></i><span>Pisləşib</span></div>
   <div id="road" hidden></div>
   <small id="src">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://overturemaps.org">Overture Maps</a></small>
   <p id="load" role="status">Yol şəbəkəsi yüklənir…</p>
@@ -25,6 +26,31 @@
   <dl id="stats"><div><dt>Orta sürət</dt><dd id="sv">–</dd></div><div><dt>Yoldakı avtomobil</dt><dd id="sn">–</dd></div><div><dt>Orta səfər</dt><dd id="st">–</dd></div><div><dt>Bitən səfər</dt><dd id="sd">–</dd></div><div><dt>Avtobusların sürəti</dt><dd id="sb">–</dd></div></dl>
   <figure><figcaption>Orta sürət, km/saat</figcaption><svg id="chart" role="img" aria-label="Orta sürətin vaxt üzrə dəyişməsi"></svg></figure>
 
+  <h2>Ssenari sınağı</h2>
+  <div class="seg" id="mode" role="group" aria-label="Xəritədə göstər"><button data-v="now">Cari vəziyyət</button><button data-v="plan" disabled>Ssenari</button><button data-v="diff" disabled>Fərq</button></div>
+  <p class="hint" id="modeinfo" role="status"></p>
+  <ul id="acts"></ul>
+  <div id="prog" hidden><span id="ptext" role="status"></span><progress id="pbar" max="1" value="0"></progress><button id="stop">Ləğv et</button></div>
+  <div id="cmp" hidden><div class="pair"><div class="seg" id="mins" role="group" aria-label="Müqayisə müddəti"><button data-v="10">10 dəq</button><button data-v="30">30 dəq</button></div><button id="clear">Hamısını sil</button></div><button id="go">Cari vəziyyətlə müqayisə et</button></div>
+  <div id="res" aria-live="polite"></div>
+  <details class="tool" id="wbox" open><summary>Yaşıl dalğa</summary>
+  <p class="hint">Bir işıqfordan yaşılda çıxan maşın növbəti işıqforlara da yaşılda çatsın deyə başlanğıc vaxtları uyğunlaşdırılır.</p>
+  <label class="fld" for="wst">Küçə<select id="wst"></select></label>
+  <label class="fld" for="wdir">İstiqamət<select id="wdir"></select></label>
+  <label for="wv">Dalğanın sürəti <output id="wvO"></output></label><input type="range" id="wv" min="25" max="70" step="5" value="45">
+  <label class="fld" for="wc">İşıqfor dövrü<select id="wc"><option value="">Avtomatik</option><option value="60">60 san</option><option value="75">75 san</option><option value="90">90 san</option><option value="110">110 san</option><option value="130">130 san</option></select></label>
+  <div class="pair"><button id="wgo" class="main">Qur və müqayisə et</button><button id="wbest">Ən yaxşı sürəti tap</button></div></details>
+  <details class="tool" id="obox" open><summary>İşıqfor vaxtlarını optimallaşdır</summary>
+  <p class="hint">Dövr və yaşılın bölgüsü seçilmiş saatın axınına görə hesablanır, simulyasiyada sınanır, yalnız itkini azaldan dəyişikliklər saxlanılır.</p>
+  <div class="seg" id="oscope" role="group" aria-label="Neçə kəsişmə"><button data-v="10">Ən pis 10</button><button data-v="30">Ən pis 30</button><button data-v="999">Bütün şəhər</button></div>
+  <button id="ogo" class="main">Optimallaşdır və müqayisə et</button></details>
+  <p class="hint" id="nohit">Xəritədə yola toxunub işıqforun vaxtını dəyişə, yolu bağlaya və ya qəza yarada bilərsiniz. Hazır nümunələr:</p>
+  <div id="ideas"></div>
+
+  <h2>Problemli kəsişmələr</h2>
+  <p class="hint">Sağdakı rəqəm işıqforda bir saatda itən maşın-saatdır. Yalnız işıqforlu kəsişmələr sıralanır. Kəsişməyə toxunub vaxtını dəyişin.</p>
+  <ol id="rank"></ol>
+
   <h2>Xəritə qatları</h2>
   <p class="hint">Avtobus və velo zolaqları xəritəni yaxınlaşdırdıqda görünür.</p>
   <label class="tog" for="lbus"><span><i class="key bus"></i>Avtobus zolaqları</span><input type="checkbox" id="lbus" checked></label>
@@ -35,12 +61,6 @@
   <div class="seg" id="jamwhen" role="group" aria-label="Siyahı"><button data-v="m">24 dekabr, səhər</button><button data-v="e">23 dekabr, axşam</button></div>
   <p class="hint" id="jamsrc"></p><ul id="jamT"></ul>
   <p class="hint">Sağdakı rəqəm modelin həmin hissədə indiki sürətidir. Küçə hissəsinin sərhədləri təxminidir. Səhər siyahısını 8:00, axşam siyahısını 18:00 ilə müqayisə edin.</p>
-
-  <h2>Müdaxilələr</h2>
-  <p class="hint" id="nohit">Xəritədə yola toxunun: işıqforlarının vaxtını dəyişə, yolu bağlaya və ya qəza yarada bilərsiniz. Hazır nümunələr:</p>
-  <div id="ideas"></div>
-  <ul id="acts"></ul>
-  <div id="cmp" hidden><button id="go">Növbəti 10 dəqiqəyə təsirini hesabla</button><div id="res" aria-live="polite"></div></div>
 
   <h2>Şərtlər</h2>
   <label for="demand">Nəqliyyat tələbi <output id="demandO"></output></label><input type="range" id="demand" min="20" max="150" step="5">
@@ -63,6 +83,7 @@
   <p>Yollar, istiqamətlər, dönmə qadağaları və işıqforların yeri OpenStreetMap məlumatıdır (Overture Maps, 16 dekabr 2026). Magistrallardan yerli əhəmiyyətli küçələrə qədər <b id="km"></b> km yol hesablanır; məhəllə küçələri yalnız fon kimi göstərilir.</p>
   <p><b>Səfərlər haradan götürülüb:</b> evlər <a href="https://www.citypopulation.de/en/azerbaijan/admin/01__bak%C4%B1/">rayonların əhalisinə</a>, gediş yerləri Overture Maps-dəki 23 min obyektə görə paylanır. Küçələrin sürəti NİİM-in rəqəmlərinə uyğunlaşdırılıb. AYNA-ya görə <a href="https://konkret.az/sumqayit-ve-xirdalandan-bakiya-her-gun-100-min-masin-gelir/">gündə 300 mindən çox maşın</a> Bakıya daxil olur, 100 mindən çoxu Sumqayıt və Xırdalandan.</p>
   <p><b>Yoxlama:</b> model NİİM-in 2026-cı ilin sentyabr–dekabr aylarında açıqladığı 10 tıxac siyahısı ilə tutuşdurulub. Uyğunlaşdırmada istifadə olunmayan küçələrdə tıxaclı yolu digərindən 74–80% halda düzgün ayırır (təsadüfi seçimdə 50% olardı). Siyahıdakı bəzi küçələrdə, məsələn Alı Mustafayev və Əbdülvahab Salamzadə küçələrində, model tıxacı göstərmir.</p>
+  <p><b>Ssenarilər necə müqayisə olunur:</b> cari vəziyyət və ssenari eyni andakı eyni avtomobillərlə ayrıca hesablanır. İtən vaxt boş yoldakı sürətə nisbətən gecikmələrin cəmidir. Optimallaşdırma Vebster düsturundan başlayır, sonra 3 dəfə simulyasiyada düzəldilir; yekun müqayisə başqa təsadüfi ədədlərlə aparılır. Bakının işıqforlarının real vaxtları açıq mənbədə olmadığı üçün cari vəziyyət də fərziyyədir: 90 saniyəlik dövr, bir-birinə uyğunlaşdırılmamış işıqforlar. Ona görə faizlər real qənaət yox, ssenariləri bir-biri ilə tutuşdurmaq üçündür.</p>
   <p><b>Hələ də təxminidir:</b> səfərlərin ümumi sayı və saatlar üzrə bölgüsü, zolaq sayı, işıqfor vaxtları, həftə sonu, bayram və yay günlərində tələbin nə qədər dəyişməsi, Sumqayıt və Abşeron rayonunun əhalisi. Bu, canlı məlumat deyil. Hər avtomobil ayrıca hərəkət edir: öndəki maşına görə sürətini seçir, zolaq dəyişir, işıqforda dayanır. Uzun müddət ilişib qalan və ya yolu bağlanıb çıxışsız qalan avtomobil modeldən çıxarılır (indiyədək: <b id="lost">0</b>).</p></details>
 </aside>
 </main>

@@ -25,7 +25,7 @@ class Sim {
     this.o = Object.assign({ hour: 8, demand: 1, guided: .6, adaptive: false, cycle: 90, seed: 7, max: 32000 }, opt);
     this.seed = this.o.seed;
     this.build(roads, clusters, zones);
-    this.closed = new Set(); this.incidents = new Map(); this.stale = this.fresh = true;
+    this.closed = new Set(); this.incidents = new Map(); this.stale = this.fresh = true; this.time = 0;
     if (!opt.lazy) this.reset();
   }
   rnd() { let t = this.seed += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
@@ -77,6 +77,15 @@ class Sim {
       const base = ph[1].length ? Math.min(.7, Math.max(.4, w(ph[0]) / (w(ph[0]) + w(ph[1])))) : .75;
       return { id, ph, x: x / ap.length, y: y / ap.length, base, split: base, off: (id * 37) % 90, t: 0, st: [0, 0] };
     });
+    // Hər işıqforun növbə sahəsi: yaxınlaşan yollar və onlardan əvvəl 250 metrə qədər düz davam edən hissələr
+    this.owner = new Int16Array(E.length).fill(-1);
+    for (const j of this.J) if (j) j.zone = [];
+    const heads = E.filter(e => e.sig).map(e => [e, e.len]);
+    for (const [e] of heads) { this.owner[e.i] = e.sig - 1; this.J[e.sig - 1].zone.push(e.i); }
+    for (let k = 0; k < heads.length; k++) {
+      const [e, L] = heads[k]; if (L > 250) continue;
+      for (const [i, q] of e.pred) { const f = E[i]; if (f.sig || f.i === e.rev || this.owner[i] >= 0 || Math.abs(f.turn[q]) > .7) continue; this.owner[i] = this.owner[e.i]; this.J[this.owner[i]].zone.push(i); heads.push([f, L + f.len]); }
+    }
     for (const e of E) {
       e.yield = e.sig ? [] : into[e.v].filter(f => f !== e && f.i !== e.rev && rank(f) < rank(e) - .4 && f.u !== e.u).map(f => f.i);
       // Qovuşma: çoxzolaqlı yola sağdan daxil olan yalnız sağ zolağa yol verir
@@ -207,9 +216,10 @@ class Sim {
   // Hər yaşıldan sonra 3 san sarı və 2 san hamıya qırmızı gəlir.
   cycle(j) { return j.g ? j.g[0] + j.g[1] + 10 : this.o.cycle; }
   greens(j) { const C = this.cycle(j), s = j.split || j.base; return j.g ? j.g.slice() : [Math.round(s * C - 5), Math.round((1 - s) * C - 5)]; }
-  timing(id, g) {
+  // off verilərsə, işıqforlar bir-birinə uyğunlaşdırılır (yaşıl dalğa); əks halda faza olduğu yerdən davam edir.
+  timing(id, g, off) {
     const j = this.J[id], f = j.t / this.cycle(j); j.g = g; const C = this.cycle(j);
-    j.off = g ? ((f * C - this.time) % C + C) % C : (id * 37) % 90; j.split = g ? (g[0] + 5) / C : 0; j.t = 0;
+    j.off = g && off != null ? off : g ? ((f * C - this.time) % C + C) % C : (id * 37) % 90; j.split = g ? (g[0] + 5) / C : 0; j.t = 0;
   }
   // Bu yolda işığın dəyişməsinə qalan vaxt
   left(e) {
@@ -337,15 +347,87 @@ class Sim {
     this.weights();
     this.measure0();
   }
-  measure0() { for (const e of this.E) { e.n = 0; for (const q of e.q) for (const v of q) if (!v.inc) e.n++; } }
+  // Ölçmə: bu andan itirilən vaxt (maşın-saniyə), gedilən yol və yolda keçən vaxt yol hissələri üzrə yığılır
+  tally() { const n = this.E.length; this.sum = { t0: this.time, lost: new Float64Array(n), dist: new Float64Array(n), veh: new Float64Array(n), out: new Float64Array(n) }; }
+  // İşıqfor üzrə itki: saatda itirilən maşın-saat və bir maşına düşən gecikmə (san)
+  delays() {
+    const S = this.sum, h = (this.time - S.t0) / 3600;
+    return this.J.map(j => { if (!j || !h) return null; let a = 0, n = 0; for (const i of j.zone) a += S.lost[i]; for (const p of j.ph) for (const e of p) n += S.out[e.i]; return { rate: a / 3600 / h, wait: n ? a / n : 0, flow: n / h }; });
+  }
+
+  // Prospektin iki istiqaməti: eyniadlı yolların bir ucdan o biri uca ardıcıllığı (300 m-ə qədər boşluq keçilir) və üzərindəki işıqforlar
+  corridor(name) {
+    const E = this.E, own = e => e.name === name && !e.link, src = E.filter(own), paths = [];
+    for (const s of src) {
+      const D = new Map([[s.i, 0]]), from = new Map(), gap = new Map([[s.i, 0]]), todo = new Set([s.i]), done = new Set(); let far = s.i, fd = 0;
+      while (todo.size) {
+        let b = -1, bd = 1e12; for (const i of todo) if (D.get(i) < bd) { bd = D.get(i); b = i; }
+        todo.delete(b); done.add(b); const e = E[b], z = Math.hypot(e.mx - s.mx, e.my - s.my); if (own(e) && z > fd) { fd = z; far = b; }
+        e.succ.forEach((j, k) => { const f = E[j], w = own(f) ? 0 : gap.get(b) + f.len; if (done.has(j) || j === e.rev || Math.abs(e.turn[k]) > 1.1 || w > 300) return; const d = bd + f.len * (own(f) ? 1 : 3); if (d < (D.get(j) ?? 1e12)) { D.set(j, d); gap.set(j, w); from.set(j, b); todo.add(j); } });
+      }
+      const p = [far]; while (from.has(p[0])) p.unshift(from.get(p[0]));
+      paths.push({ e: p, z: fd, len: p.reduce((a, i) => a + E[i].len, 0) });
+    }
+    const vec = p => { const a = E[p.e[0]], b = E[p.e[p.e.length - 1]]; return [b.mx - a.mx, b.my - a.my]; };
+    paths.sort((a, b) => b.z - a.z); if (!paths.length) return [];
+    const v = vec(paths[0]), back = paths.find(p => { const w = vec(p); return v[0] * w[0] + v[1] * w[1] < 0; });
+    return [paths[0], back].filter(Boolean).map(p => {
+      let s = 0; const at = new Map(); for (const i of p.e) { s += E[i].len; if (E[i].sig && !at.has(E[i].sig - 1)) at.set(E[i].sig - 1, { id: E[i].sig - 1, ph: E[i].ph, s, k: p.e.indexOf(i) }); }
+      return { e: p.e, len: p.len, dir: vec(p), sigs: [...at.values()] };
+    });
+  }
+  // Yaşıl dalğa. dir: 0, 1 və ya 2 (hər iki istiqamət); kmh: dalğanın sürəti; cycle: ümumi dövr və ya null (seçilir).
+  // Yaşılın yollar arasında bölgüsü dəyişmir, yalnız başlanğıc vaxtları uyğunlaşdırılır.
+  wave(cor, dir, kmh, cycle) {
+    const use = (dir === 2 ? cor : [cor[dir]]).filter(Boolean), ids = [...new Set(use.flatMap(c => c.sigs.map(s => s.id)))], share = {};
+    for (const i of ids) { const g = this.greens(this.J[i]); share[i] = g[0] / (g[0] + g[1]); }
+    const V = kmh / 3.6, mod = (a, C) => (a % C + C) % C;
+    const plan = C => {
+      const g = {}, off = {}; for (const i of ids) { const a = Math.max(7, Math.min(C - 17, Math.round((C - 10) * share[i]))); g[i] = [a, C - 10 - a]; }
+      // Yaşıl pəncərənin dalğa ilə hərəkət edən çərçivədəki başlanğıcı
+      const start = (s, o) => mod((s.ph ? g[s.id][0] + 5 : 0) - o - s.s / V, C), G = s => g[s.id][s.ph];
+      const over = (a, b, oa, ob) => { const d = mod(start(b, ob) - start(a, oa), C), x = G(a), y = G(b); return Math.max(0, Math.min(x, d + y) - d) + Math.max(0, Math.min(x, d - C + y)); };
+      const pairs = use.flatMap(c => c.sigs.flatMap((s, k) => [1, 2].filter(q => k + q < c.sigs.length).map(q => [s, c.sigs[k + q], 1 / q])));
+      const first = use[0].sigs; first.forEach((s, k) => off[s.id] = mod((s.ph ? g[s.id][0] + 5 : 0) - s.s / V + 2, C));
+      for (const i of ids) off[i] ??= 0;
+      const val = () => pairs.reduce((a, [p, q, w]) => a + w * over(p, q, off[p.id], off[q.id]) / Math.min(G(p), G(q)), 0) / pairs.reduce((a, p) => a + p[2], 0);
+      let best = val();
+      if (use.length > 1) for (let pass = 0; pass < 6; pass++) { let up = false; for (const i of ids) { const keep = off[i]; let bo = keep; for (let o = 0; o < C; o += 2) { off[i] = o; const v = val(); if (v > best + 1e-6) { best = v; bo = o; up = true; } } off[i] = bo; } if (!up) break; }
+      return { C, fit: best, set: ids.map(i => [i, g[i], Math.round(off[i])]) };
+    };
+    if (!ids.length) return null;
+    if (cycle) return plan(cycle);
+    let b = null; for (let C = 70; C <= 120; C += 5) { const p = plan(C); if (!b || p.fit > b.fit + .02) b = p; } return b;
+  }
+  // Vebster düsturu: axına və növbəyə görə dövr və yaşılın bölgüsü. S = tally() ölçməsi
+  webster(id) {
+    const j = this.J[id], S = this.sum, h = (this.time - S.t0) / 3600; if (!j.ph[1].length) return null;
+    const y = j.ph.map(p => Math.max(.04, ...p.map(e => (S.out[e.i] / h + e.q.reduce((a, q) => a + q.filter(v => v.v < 2).length, 0) * 4) / (1700 * e.lanes))));
+    const Y = Math.min(.88, y[0] + y[1]), C = Math.max(50, Math.min(130, Math.round(20 / (1 - Y)))), a = Math.max(10, Math.min(C - 20, Math.round((C - 10) * y[0] / (y[0] + y[1]))));
+    return [a, C - 10 - a];
+  }
+  measure0() { for (const e of this.E) { e.n = 0; for (const q of e.q) for (const v of q) if (!v.inc) e.n++; e.mv = e.n * Math.min(e.es, e.v0); } for (const j of this.J) if (j) j.dl = this.queueLoss(j); }
+  // İşıqforun növbə sahəsində eyni anda itirilən maşın sayı = saatda itirilən maşın-saat
+  queueLoss(j) { let a = 0; for (const i of j.zone) { const e = this.E[i]; if (e.n) a += Math.max(0, e.n - e.mv / e.v0); } return a; }
+  // Problemli kəsişmələr: işıqforda itirilən vaxta görə sıralama (son bir neçə dəqiqənin orta qiyməti)
+  worst(k = 10) {
+    return this.J.filter(j => j && j.dl > .5).sort((a, b) => b.dl - a.dl).slice(0, k).map(j => {
+      let f = 0, w = null, m = 0; for (const p of j.ph) for (const e of p) f += e.flow;
+      for (const i of j.zone) { const e = this.E[i], l = e.n ? e.n - e.mv / e.v0 : 0; if (l > m) { m = l; w = e; } }
+      return { id: j.id, rate: j.dl, wait: f > 30 ? j.dl * 3600 / f : NaN, worst: w };
+    });
+  }
   finish(v, e) { this.n--; this.done++; e.cnt++; this.win.push([this.time, this.time - v.t0, Math.max(v.ff, 20)]); }
 
   measure() {
     for (const e of this.E) {
       let s = 0, n = 0; for (const q of e.q) for (const v of q) if (!v.inc) { s += v.v; n++; }
       const m = n ? Math.min(s / n, e.v0) : e.v0;
-      e.es += (m - e.es) * .1; e.vs += (m - e.vs) * .16; e.flow += (e.cnt * 720 - e.flow) * .03; e.cnt = 0; e.n = n;
+      e.es += (m - e.es) * .1; e.vs += (m - e.vs) * .16; e.flow += (e.cnt * 720 - e.flow) * .03; e.out = e.cnt; e.cnt = 0; e.n = n; e.mv = s;
     }
+    const S = this.sum, cs = this.E;
+    for (const j of this.J) if (j) j.dl += (this.queueLoss(j) - j.dl) * .02;
+    if (S) for (const e of cs) { if (e.n) { S.lost[e.i] += Math.max(0, e.n - e.mv / e.v0) * 10 * DT; S.dist[e.i] += e.mv * 10 * DT; S.veh[e.i] += e.n * 10 * DT; } S.out[e.i] += e.out; }
     this.costs();
     while (this.win.length && this.win[0][0] < this.time - 900) this.win.shift();
     if (this.tick % 120 === 0) this.log.push([this.hour, this.speed(), this.n, this.time]);
@@ -375,18 +457,50 @@ class Sim {
 }
 Sim.DT = DT; Sim.profile = profile; Sim.BASE = BASE;
 root.Sim = Sim;
-// Worker rejimi: eyni şəhər, müdaxilə ilə və müdaxiləsiz
-if (typeof importScripts === 'function') root.onmessage = ({ data: m }) => {
-  const s = new Sim(m.roads, m.signals, m.zones, m.cal, { ...m.opt, lazy: true });
-  m.closed.forEach(i => s.closed.add(i)); m.incidents.forEach(i => s.incidents.set(i, 1));
-  m.timings.forEach(([i, g]) => s.timing(i, g));
-  s.load(m.state);
-  const N = m.minutes * 120; let v = 0, c = 0;
-  for (let k = 1; k <= N; k++) {
-    s.step();
-    if (k % 60 === 0) { v += s.speed(); c++; root.postMessage({ p: k / N }); }
+/* Ssenari hesablamaları: hamısı eyni başlanğıc vəziyyətdən (m.state) gedir.
+   plan = { closed, incidents, timings: [[işıqfor, yaşıllar, sürüşmə]], opt: { cycle, adaptive, openBus, added } } */
+function setup(m, plan, seed) {
+  const s = new Sim(m.roads, m.signals, m.zones, m.cal, { ...m.opt, ...plan.opt, seed, lazy: true });
+  plan.closed.forEach(i => s.closed.add(i)); plan.incidents.forEach(i => s.incidents.set(i, 1));
+  plan.timings.forEach(t => s.timing(...t));
+  s.load(m.state); s.tally(); return s;
+}
+function advance(s, minutes, tick) { const N = minutes * 120; for (let k = 1; k <= N; k++) { s.step(); if (k % 60 === 0) tick(k / N); } return s; }
+const total = a => a.reduce((x, y) => x + y, 0), SEED = 7, CHECK = 11;   // axtarış və yoxlama fərqli təsadüfi ədədlərlə aparılır
+function compare(m, tick) {
+  const s = advance(setup(m, m.plan, CHECK), m.minutes, tick), S = s.sum;
+  return { lost: total(S.lost) / 3600, speed: total(S.dist) / total(S.veh) * 3.6, done: s.done, n: s.n, sum: S, delays: s.delays(), end: s.dump() };
+}
+// Optimallaşdırma: Vebster vaxtları, sonra hər işıqfor üzrə dəyişikliyi simulyasiyada sına, yalnız itkini azaldanı saxla
+function optimize(m, tick) {
+  const R = 4, run = (t, k) => advance(setup(m, { ...m.plan, timings: [...m.plan.timings, ...t] }, SEED), 10, p => tick((k + p) / R));
+  let s = run([], 0), d = s.delays(); const base = d, skip = new Set(m.skip);
+  const ids = d.map((x, i) => i).filter(i => d[i] && s.J[i].ph[1].length && d[i].rate > .5 && !skip.has(i)).sort((a, b) => d[b].rate - d[a].rate).slice(0, m.count);
+  const side = (s, i) => s.J[i].ph.map(p => total(p.map(e => s.sum.lost[e.i])));
+  const best = new Map(ids.map(i => [i, { g: null, rate: d[i].rate }])); let cand = new Map(ids.map(i => [i, s.webster(i)]));
+  for (let k = 1; k < R; k++) {
+    s = run([...cand], k); d = s.delays(); const next = new Map();
+    for (const i of ids) {
+      const b = best.get(i); if (d[i].rate < b.rate * .98) { b.g = cand.get(i); b.rate = d[i].rate; b.side = side(s, i); }
+      const g = (b.g || cand.get(i)).slice(), q = b.side || side(s, i), w = q[0] > q[1] ? 0 : 1, st = Math.max(3, Math.round((g[0] + g[1]) * .08));
+      if (k % 2) { g[w] += st; g[1 - w] -= st; } else { g[0] = Math.round(g[0] * .85); g[1] = Math.round(g[1] * .85); }
+      next.set(i, g.map(x => Math.max(10, x)));
+    }
+    cand = next;
   }
-  const t = s.trips(); root.postMessage({ r: { speed: v / c, n: s.n, done: s.done, time: t.time } });
-};
+  return { tried: ids.length, timings: ids.filter(i => best.get(i).g).map(i => [i, best.get(i).g, null]), before: total(ids.map(i => base[i].rate)), after: total(ids.map(i => best.get(i).rate)) };
+}
+// Yaşıl dalğa üçün sürət və dövr axtarışı: əvvəl sürət, sonra dövr
+function tuneWave(m, tick) {
+  const R = 6; let k = 0, cor, base;
+  const run = t => { const s = advance(setup(m, { ...m.plan, timings: [...m.plan.timings, ...t] }, SEED), 10, p => tick((k + p) / R)); k++; const d = s.delays(), ids = new Set(cor.flatMap(c => c.sigs.map(x => x.id))); return total([...ids].map(i => d[i].rate)); };
+  const s0 = setup(m, m.plan, SEED); cor = s0.corridor(m.name); base = run([]);
+  let best = null; const test = (v, C) => { const w = s0.wave(cor, m.dir, v, C), rate = run(w.set); if (!best || rate < best.rate) best = { kmh: v, cycle: C, rate, set: w.set }; };
+  for (const v of [35, 45, 55]) test(v, 90);
+  for (const C of [75, 110]) test(best.kmh, C);
+  return { ...best, base };
+}
+Sim.jobs = { compare, optimize, wave: tuneWave };
+if (typeof importScripts === 'function') root.onmessage = ({ data: m }) => root.postMessage({ r: Sim.jobs[m.job](m, p => root.postMessage({ p })) });
 if (typeof module !== 'undefined') module.exports = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
