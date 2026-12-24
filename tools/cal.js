@@ -1,0 +1,11 @@
+const Sim=require('/tmp/work/site2/sim.js'),fs=require('fs');const J=f=>JSON.parse(fs.readFileSync('/tmp/work/site2/data/'+f));
+const [,,h,dem,calf,mins,save]=process.argv;const cal=fs.existsSync(calf)?JSON.parse(fs.readFileSync(calf)):{};let t=Date.now();
+const s=new Sim(J('roads.json'),J('signals.json'),J('zones.json'),cal,{hour:+h-(+mins)/60,demand:+dem,max:40000});if(process.env.LOAD&&fs.existsSync(process.env.LOAD)){const d=JSON.parse(fs.readFileSync(process.env.LOAD));d.hour=+h-(+mins)/60;s.load(d)}let o=`== h${h} d${dem} build ${Date.now()-t}ms E${s.E.length} Z${s.Z.length} gates ${s.Z.filter(z=>z.gate).map(z=>z.o.length)}\n`;t=Date.now();
+const OBS={'Səməd Vurğun küçəsi':[45,37],'Rəşid Behbudov küçəsi':[14,12],'Koroğlu Rəhimov küçəsi':[11,8],'Bülbül prospekti':[18,15],'28 May küçəsi':[12,11],'Zərifə Əliyeva küçəsi':[23,20],'Ziya Bünyadov prospekti':[49,24],'Tbilisi prospekti':[17,11],'Neftçilər prospekti':[30,16],'Qara Qarayev prospekti':[43,34],'8 Noyabr prospekti':[42,26],'Babək prospekti':[50,40],'Yusif Səfərov küçəsi':[46,30],'Xətai prospekti':[27,20]};
+const N=Math.round(mins*120),acc={},cong=new Float32Array(s.E.length);let c=0;const cnt0=[];
+for(let i=1;i<=N;i++){s.step();if(i%Math.round(N/4)==0)o+=`${i/120|0}m n${s.n} v${s.speed().toFixed(1)} done${s.done} lost${s.lost} full${s.full} ${((Date.now()-t)/1000).toFixed(0)}s\n`;
+ if(i>N*.7&&i%20==0){c++;for(const e of s.E){cong[e.i]+=e.vs/e.vf;const a=acc[e.name]||=[0,0];if(!e.link)for(const q of e.q)for(const v of q)if(!v.inc){a[0]+=v.v;a[1]++}}}}
+const res={};let err=0,k=0;for(const n in OBS){const a=acc[n],v=a&&a[1]?a[0]/a[1]*3.6:NaN;res[n]=v;const m=(OBS[n][0]+OBS[n][1])/2;err+=Math.abs(Math.log(v/m));k++;o+=`${n} ${v.toFixed(0)} (${OBS[n]}) `}
+o+=`\nMAlog ${(err/k).toFixed(2)}\n`;
+const W=s.E.filter(e=>/^Bakı-Sumqayıt yolu$|^Bakı - Şamaxı yolu$/.test(e.name)&&!e.link).sort((a,b)=>b.flow-a.flow).slice(0,3);o+='west '+W.map(e=>e.name+' '+(e.flow|0)).join('; ')+'\n'+s.streets(10).map(x=>x.name+' '+x.v.toFixed(0)+' n'+x.n).join('; ');
+console.log(o);if(process.env.SAVE)fs.writeFileSync(process.env.SAVE,JSON.stringify(s.dump()));if(save){fs.writeFileSync(save,JSON.stringify({res,OBS,cong:[...cong].map(x=>+(x/c).toFixed(2))}))}
