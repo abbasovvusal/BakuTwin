@@ -18,6 +18,10 @@ Then open http://localhost:8000.
 
 - Pick a date and time and see modelled congestion across the Absheron peninsula.
 - Tap a road to change its signal timing, close it, or place an incident, then estimate the effect over the next 10 minutes.
+- Build a green wave along an avenue: pick the street, direction, speed and cycle, or let the app search for the best speed.
+- Optimise signal timings for the worst 10 or 30 junctions, or the whole city. It starts from Webster's formula and keeps only changes that reduce delay in simulation.
+- See the signalised junctions that lose the most time, ranked live.
+- Switch between the current state, the scenario and a difference map. Both sides are simulated from the same moment with the same vehicles.
 - Change travel demand, the share of drivers who avoid jams, and the overall signal cycle, or turn on adaptive signals.
 - Show bus lanes, micromobility lanes and the published NIIM jam lists on the map.
 
@@ -38,7 +42,7 @@ Several scripts still use working paths from the original setup (`/tmp/osm2`, `/
 
 ## Accuracy
 
-This is a model, not live traffic data. Total trips, the hourly profile, lane counts, signal timings and some population figures are assumptions. Street speeds are calibrated to published NIIM figures. The app's "Model necə işləyir" section describes the method and its limits.
+This is a model, not live traffic data. Total trips, the hourly profile, lane counts, signal timings and some population figures are assumptions. Street speeds are calibrated to published NIIM figures. Real signal timings for Baku are not published, so the "current state" assumes a 90-second cycle with uncoordinated signals; use scenario percentages to compare scenarios, not as real-world savings. The app's "Model necə işləyir" section describes the method and its limits.
 
 ## Data sources
 
