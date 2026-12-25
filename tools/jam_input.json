@@ -1,8 +1,8 @@
 {
  "m": {
-  "t": "2026-12-24 08:11",
-  "l": "24 dekabr, səhər",
-  "u": "https://operativmedia.az/post/152322/bakida-hazirda-sixliq-musahide-olunan-yollar-aciqlanib",
+  "t": "2026-12-25 08:16",
+  "l": "25 dekabr, səhər",
+  "u": "https://az.trend.az/azerbaijan/society/4261430.html",
   "items": [
    [
     "Bakı-Sumqayıt yolu",
@@ -18,15 +18,6 @@
     "20 Yanvar metrosundan mərkəzə",
     {
      "s": "Tbilisi prospekti",
-     "to": "cen",
-     "rad": 9000
-    }
-   ],
-   [
-    "Yusif Səfərov küçəsi",
-    "mərkəz istiqamətində",
-    {
-     "s": "Yusif Səfərov küçəsi",
      "to": "cen",
      "rad": 9000
     }
@@ -49,56 +40,21 @@
     }
    ],
    [
-    "8 Noyabr prospekti",
-    "mərkəzə, Süleyman Əhmədov küçəsi kəsişməsinədək",
+    "Heydər Əliyev prospekti",
+    "əsas yol, mərkəzə",
     {
-     "s": "8 Noyabr prospekti",
+     "s": "Heydər Əliyev prospekti",
      "to": "cen",
-     "near": "Süleyman Əhmədov küçəsi"
+     "rad": 9000
     }
    ],
    [
-    "Qara Qarayev prospekti",
-    "Qara Qarayev metrosundan Koroğlu istiqamətində",
+    "Yusif Səfərov küçəsi",
+    "mərkəz istiqamətində",
     {
-     "s": "Qara Qarayev prospekti",
-     "to": "kor",
-     "rad": 1800
-    }
-   ],
-   [
-    "Mikayıl Əliyev küçəsi",
-    "Koroğlu metrosu istiqamətində",
-    {
-     "s": "Mikayıl Əliyev küçəsi",
-     "to": "kor"
-    }
-   ],
-   [
-    "Sabunçu - Zabrat şosesi",
-    "Koroğlu metrosu istiqamətində",
-    {
-     "s": "Sabunçu - Zabrat şosesi",
-     "to": "kor",
-     "rad": 2000
-    }
-   ],
-   [
-    "Üzeyir Hacıbəyli küçəsi",
-    "Azadlıq prospekti kəsişməsinədək",
-    {
-     "s": "Üzeyir Hacıbəyli küçəsi",
-     "near": "Azadlıq prospekti",
-     "rad": 900
-    }
-   ],
-   [
-    "Binəqədi şosesi",
-    "Azadlıq prospekti metrosu istiqamətində",
-    {
-     "s": "Binəqədi şosesi",
-     "to": "azm",
-     "rad": 2200
+     "s": "Yusif Səfərov küçəsi",
+     "to": "cen",
+     "rad": 9000
     }
    ]
   ]
